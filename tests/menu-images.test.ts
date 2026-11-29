@@ -78,7 +78,7 @@ test('normalizes JPEG, PNG and WebP, replaces files and removes images idempoten
   }
 
   const table = await db.diningTable.create({ data: {
-    restaurantId: 'default', number: 1_000_000 + Math.floor(Math.random() * 1_000_000_000), qrToken: randomUUID(),
+    restaurantId: 'default', number: String(1_000_000 + Math.floor(Math.random() * 1_000_000_000)), qrToken: randomUUID(),
   } })
   try {
     const session = await app.inject({

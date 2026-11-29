@@ -8,7 +8,7 @@ import { kitchenHeaders } from "./pos-api";
 const status = z.enum(["CONFIRMED", "SEATED", "COMPLETED", "CANCELLED", "NO_SHOW"]);
 const times = z.object({ startsAt: z.iso.datetime(), endsAt: z.iso.datetime() });
 const details = times.extend({
-  status, partySize: z.number().int(), table: z.object({ number: z.number().int() }),
+  status, partySize: z.number().int(), table: z.object({ number: z.string() }),
   guestName: z.string(), phone: z.string(), email: z.string().nullable(), notes: z.string().nullable(),
 });
 const booking = details.extend({ code: z.string() });

@@ -24,7 +24,7 @@ async function fixture(side: 'a' | 'b') {
   const id = side + '-' + run
   const restaurant = await db.restaurant.create({ data: { id, slug: id, name: 'Restaurant ' + side } })
   restaurantIds.push(id)
-  const table = await db.diningTable.create({ data: { restaurantId: id, number: 42, qrToken: randomUUID() } })
+  const table = await db.diningTable.create({ data: { restaurantId: id, number: '42', qrToken: randomUUID() } })
   const menu = await db.menuItem.create({ data: { restaurantId: id, name: 'Menu ' + side, priceMinor: 100 } })
   const session = await db.diningSession.create({ data: {
     restaurantId: id, tableId: table.id, startedBy: 'staff', joinCode: randomUUID().replaceAll('-', '').slice(0, 10).toUpperCase(),
@@ -43,7 +43,10 @@ async function fixture(side: 'a' | 'b') {
   const staff = await db.staffUser.create({ data: {
     restaurantId: id, username: 'kitchen', role: 'KITCHEN', passwordHash: await hashStaffPassword(password),
   } })
-  return { restaurant, table, menu, session, ticket, reservation, day, staff, password }
+  const admin = await db.staffUser.create({ data: {
+    restaurantId: id, username: 'admin', role: 'ADMIN', passwordHash: 'test',
+  } })
+  return { restaurant, table, menu, session, ticket, reservation, day, staff, admin, password }
 }
 
 beforeAll(async () => {
@@ -73,6 +76,7 @@ afterAll(async () => {
 })
 
 test('staff lists and mutations are isolated across restaurant families', async () => {
+  const adminHeaders = { ...aHeaders, 'x-staff-id': a.admin.id, 'x-staff-version': '0' }
   expect((await app.inject({ url: '/staff/menu', headers: { 'x-kitchen-api-key': key } })).statusCode).toBe(400)
   expect((await app.inject({ url: '/staff/menu', headers: headers('unknown') })).statusCode).toBe(404)
   for (const [url, own, other] of [
@@ -82,7 +86,7 @@ test('staff lists and mutations are isolated across restaurant families', async 
     ['/kitchen/orders', a.ticket.id, b.ticket.id],
     ['/staff/reservations?date=' + a.day, a.reservation.id, b.reservation.id],
   ]) {
-    const response = await app.inject({ url, headers: aHeaders })
+    const response = await app.inject({ url, headers: adminHeaders })
     expect(response.statusCode).toBe(200)
     expect(response.body).toContain(own)
     expect(response.body).not.toContain(other)
@@ -97,7 +101,7 @@ test('staff lists and mutations are isolated across restaurant families', async 
     { method: 'PATCH', url: '/kitchen/orders/' + b.ticket.id + '/status', payload: { status: 'PREPARING' } },
     { method: 'PATCH', url: '/staff/reservations/' + b.reservation.id + '/status', payload: { status: 'SEATED' } },
   ] as const) {
-    const response = await app.inject({ ...request, headers: aHeaders })
+    const response = await app.inject({ ...request, headers: adminHeaders })
     expect(response.statusCode, request.url).toBe(404)
   }
   expect(a.table.number).toBe(b.table.number)

@@ -117,7 +117,7 @@ test('suspending blocks booking, QR pages and staff login until reactivation', a
     method: 'PATCH', url: base + '/' + restaurantId, headers: platform, payload,
   })
   const qrToken = randomUUID()
-  await db.diningTable.create({ data: { number: 1, restaurantId, qrToken } })
+  await db.diningTable.create({ data: { number: '1', restaurantId, qrToken } })
   const admin = issued.find(user => user.username === 'admin')!
   expect((await update({ settings: { openTime: '23:00' } })).statusCode).toBe(400)
   expect((await update({ settings: { timeZone: 'Asia/Bangkok' } })).statusCode).toBe(400)

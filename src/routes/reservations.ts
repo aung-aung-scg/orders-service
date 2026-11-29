@@ -113,6 +113,14 @@ export function registerReservations(app: FastifyInstance, db: PrismaClient, pro
       })
     }
 
+    async function lockBookableTable(tx: Prisma.TransactionClient, id: string, size: number) {
+      const rows = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "DiningTable"
+        WHERE "id" = ${id} AND "restaurantId" = ${restaurant.id} AND "active" AND "capacity" >= ${size}
+        FOR SHARE`
+      return rows.length > 0
+    }
+
     async function availability(date: string, size: number, excludedReservationId?: string) {
       const now = Date.now()
       const closing = instant(date, close)
@@ -145,7 +153,7 @@ export function registerReservations(app: FastifyInstance, db: PrismaClient, pro
       return { state, slots }
     }
 
-    function guestDetails(reservation: { code: string; partySize: number; startsAt: Date; endsAt: Date; status: string; table: { number: number }; updatedAt: Date }) {
+    function guestDetails(reservation: { code: string; partySize: number; startsAt: Date; endsAt: Date; status: string; table: { number: string }; updatedAt: Date }) {
       const { updatedAt, ...details } = reservation
       const cancellationDeadline = new Date(details.startsAt.getTime() - cancellationCutoff)
       const reschedulingDeadline = new Date(details.startsAt.getTime() - reschedulingCutoff)
@@ -156,7 +164,7 @@ export function registerReservations(app: FastifyInstance, db: PrismaClient, pro
         canReschedule: details.status === 'CONFIRMED' && reschedulingDeadline.getTime() > now,
       }
     }
-    return { partySize, bookingBody, availability, validateSlot, candidateTables, guestDetails, cancellationCutoff }
+    return { partySize, bookingBody, availability, validateSlot, candidateTables, lockBookableTable, guestDetails, cancellationCutoff }
   }
 
   const guestSelect = { code: true, partySize: true, startsAt: true, endsAt: true, status: true, updatedAt: true,
@@ -185,7 +193,7 @@ export function registerReservations(app: FastifyInstance, db: PrismaClient, pro
     })
 
     app.post(prefix + '/reservations', { preHandler: rateLimit }, async (request, reply) => {
-      const { bookingBody, validateSlot, candidateTables } = bookingContext(request)
+      const { bookingBody, validateSlot, candidateTables, lockBookableTable } = bookingContext(request)
       const key = idempotencyKey.parse(request.headers['idempotency-key'])
       const input = bookingBody.parse(request.body)
       const restaurantId = request.restaurant.id
@@ -198,6 +206,10 @@ export function registerReservations(app: FastifyInstance, db: PrismaClient, pro
           const id = randomUUID()
           const code = randomBytes(24).toString('base64url')
           await tx.$executeRaw`SAVEPOINT reservation_candidate`
+          if (!await lockBookableTable(tx, table.id, input.partySize)) {
+            await tx.$executeRaw`RELEASE SAVEPOINT reservation_candidate`
+            continue
+          }
           try {
             await tx.$executeRaw`
               INSERT INTO "Reservation"
@@ -279,7 +291,7 @@ export function registerReservations(app: FastifyInstance, db: PrismaClient, pro
     })
 
     app.patch(prefix + '/reservations/:code/reschedule', { preHandler: rateLimit }, async request => {
-      const { validateSlot, candidateTables, guestDetails } = bookingContext(request)
+      const { validateSlot, candidateTables, lockBookableTable, guestDetails } = bookingContext(request)
       const { code } = codeParams.parse(request.params)
       requireAccess(request, code)
       const input = z.strictObject({ startsAt: startsAtInput, revision: z.iso.datetime() }).parse(request.body)
@@ -300,6 +312,10 @@ export function registerReservations(app: FastifyInstance, db: PrismaClient, pro
           }
           for (const table of await candidateTables(tx, booking.partySize)) {
             await tx.$executeRaw`SAVEPOINT reschedule_candidate`
+            if (!await lockBookableTable(tx, table.id, booking.partySize)) {
+              await tx.$executeRaw`RELEASE SAVEPOINT reschedule_candidate`
+              continue
+            }
             try {
               checkResizable(booking, Date.now())
               await tx.$executeRaw`UPDATE "Reservation"

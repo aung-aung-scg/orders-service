@@ -14,7 +14,7 @@ const passwordChange = z.strictObject({
 })
 const invalidSession = () => new HttpError(401, 'INVALID_SESSION', 'Sign in again')
 
-function staffSession(request: FastifyRequest) {
+export function staffSession(request: FastifyRequest) {
   const id = request.headers['x-staff-id']
   const version = request.headers['x-staff-version']
   if (typeof id !== 'string' || typeof version !== 'string' || !/^\d{1,10}$/.test(version) || Number(version) > 2147483647) {
