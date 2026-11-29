@@ -24,7 +24,7 @@ function MenuThumbnail({ item }: { item: MenuItem }) {
     </span>;
 }
 
-export function MenuDirectory({ items }: { items: MenuItem[] }) {
+export function MenuDirectory({ items }: { items: (MenuItem & { priceLabel: string })[] }) {
   const t = useTranslations();
   const format = useFormatter();
   const [search, setSearch] = useState("");
@@ -61,7 +61,7 @@ export function MenuDirectory({ items }: { items: MenuItem[] }) {
     </header>
     <dl className="grid gap-3 sm:grid-cols-3">
       {stats.map(({ label, count, icon: Icon, tone }) => <div key={label} className="flex items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-xs sm:p-5">
-        <div><dt className="text-sm text-muted-foreground">{label}</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{format.number(count)}</dd></div>
+        <div><dt className="text-sm text-muted-foreground">{label}</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{format.number(count, "quantity")}</dd></div>
         <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${tone}`}><Icon className="size-5" aria-hidden="true" /></span>
       </div>)}
     </dl>
@@ -92,7 +92,7 @@ export function MenuDirectory({ items }: { items: MenuItem[] }) {
             <th scope="row" className="min-w-0 text-left font-medium md:px-5 md:py-3">
               <div className="flex min-w-0 items-center gap-3"><MenuThumbnail item={item} /><span className="wrap-break-word">{item.name}</span></div>
             </th>
-            <td className="whitespace-nowrap text-right font-medium tabular-nums md:px-4 md:py-3 md:text-left">{format.number(item.priceMinor / 100, { style: "currency", currency: "THB" })}</td>
+            <td className="whitespace-nowrap text-right font-medium tabular-nums md:px-4 md:py-3 md:text-left">{item.priceLabel}</td>
             <td className="md:px-4 md:py-3"><AvailabilitySwitch item={item} /></td>
             <td className="text-right md:px-5 md:py-3"><MenuEditor item={item} /></td>
           </tr>)}

@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import type { listRestaurants } from "@/lib/platform-api";
 import { RestaurantDialog, type RestaurantOperation } from "./restaurant-dialog";
 
-type Restaurant = Awaited<ReturnType<typeof listRestaurants>>[number];
+type Restaurant = Awaited<ReturnType<typeof listRestaurants>>[number] & { createdLabel: string };
 type StatusFilter = "all" | "active" | "suspended";
 const PAGE_SIZE = 8;
 
@@ -114,7 +114,7 @@ export function PlatformDashboard({ restaurants }: { restaurants: Restaurant[] }
     </div>
     <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
       {stats.map(({ label, count, icon: Icon, tone }) => <div key={label} className="flex items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-xs sm:p-5">
-        <div><dt className="text-sm text-muted-foreground">{label}</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{format.number(count)}</dd></div>
+        <div><dt className="text-sm text-muted-foreground">{label}</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{format.number(count, "quantity")}</dd></div>
         <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${tone}`}><Icon className="size-5" aria-hidden="true" /></span>
       </div>)}
     </dl>
@@ -162,7 +162,7 @@ export function PlatformDashboard({ restaurants }: { restaurants: Restaurant[] }
               </span>
             </td>
             <td className="col-start-2 row-start-2 whitespace-nowrap pt-2 text-right text-xs text-muted-foreground sm:px-4 sm:py-3 sm:text-left sm:text-sm">
-              <time dateTime={restaurant.createdAt}>{format.dateTime(new Date(restaurant.createdAt), { dateStyle: "medium", timeZone: "UTC" })}</time>
+              <time dateTime={restaurant.createdAt}>{restaurant.createdLabel}</time>
             </td>
             <td className="col-start-2 row-start-1 text-right sm:px-5 sm:py-3"><RowMenu restaurant={restaurant} select={open} /></td>
           </tr>)}

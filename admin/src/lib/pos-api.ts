@@ -6,7 +6,6 @@ import { z } from "zod";
 import { backendFetch, request } from "./api";
 import { customerTable, submittedOrder, ticketStatus, tickets } from "./pos-schema";
 
-const tableList = z.array(z.object({ id: z.string(), number: z.number().int(), active: z.boolean() }));
 const updatedCart = z.object({ id: z.string() });
 
 export function customerPath(token: string) {
@@ -91,14 +90,6 @@ export async function setTicketStatus(id: string, status: string) {
   });
 }
 
-export async function listTables() {
-  return request("/tables", tableList, { cache: "no-store", headers: await kitchenHeaders() });
-}
-
-export async function getTableQr(id: string, signal: AbortSignal) {
-  return backendFetch("/tables/" + encodeURIComponent(id) + "/qr", { cache: "no-store", headers: await kitchenHeaders(), signal });
-}
-
 export async function kitchenStream(signal: AbortSignal) {
   return backendFetch("/kitchen/stream", { cache: "no-store", headers: await kitchenHeaders(), signal });
 }
@@ -107,14 +98,14 @@ const diningSession = z.object({ id: z.uuid(), joinCode: z.string() });
 
 export async function listDiningSessions() {
   const list = z.array(z.object({
-    id: z.uuid(), number: z.number().int(), session: diningSession.nullable(), activeTickets: z.number().int(),
+    id: z.uuid(), number: z.string(), session: diningSession.nullable(), activeTickets: z.number().int(),
   }));
   return request("/staff/table-sessions", list, { cache: "no-store", headers: await kitchenHeaders() });
 }
 
 export async function getTableOrderHistory(id: string) {
   return request("/staff/table-sessions/" + encodeURIComponent(id) + "/orders", z.object({
-    number: z.number().int(), orders: z.array(submittedOrder),
+    number: z.string(), orders: z.array(submittedOrder),
   }), { cache: "no-store", headers: await kitchenHeaders() });
 }
 

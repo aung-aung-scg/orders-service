@@ -33,7 +33,7 @@ function getCart(headers = guestHeaders) {
 
 beforeEach(async () => {
   const qrToken = randomBytes(24).toString('base64url')
-  const table = await db.diningTable.create({ data: { restaurantId: 'default', qrToken, number: -randomBytes(4).readUInt32BE() % 2147483647 } })
+  const table = await db.diningTable.create({ data: { restaurantId: 'default', qrToken, number: String(-randomBytes(4).readUInt32BE() % 2147483647) } })
   tableId = table.id
   url = '/t/' + qrToken
   const seating = await reset(null)
@@ -199,7 +199,7 @@ test('session history shares submitted snapshots, updates status, and excludes c
   expect((await getCart({})).json()).toMatchObject({ submittedOrders: [], sessionTotalMinor: 0 })
 
   const other = await db.diningTable.create({ data: {
-    restaurantId: 'default', number: -randomBytes(4).readUInt32BE() % 2147483647, qrToken: randomBytes(24).toString('base64url'),
+    restaurantId: 'default', number: String(-randomBytes(4).readUInt32BE() % 2147483647), qrToken: randomBytes(24).toString('base64url'),
   } })
   try {
     const response = await app.inject({ url: '/t/' + other.qrToken + '?orderId=' + first, headers: secondDiner })
@@ -310,7 +310,7 @@ test('only one of two kitchen clicks can advance a ticket', async () => {
   expect(results.map(result => result.statusCode).sort()).toEqual([200, 409])
   const tickets = await app.inject({ url: '/kitchen/orders', headers: kitchenHeaders })
   expect(tickets.json().find((ticket: { id: string }) => ticket.id === id)).toMatchObject({
-    status: 'PREPARING', table: { number: expect.any(Number) }, items: [{ menuItemId }],
+    status: 'PREPARING', table: { number: expect.any(String) }, items: [{ menuItemId }],
   })
 })
 
@@ -322,22 +322,27 @@ test('kitchen endpoints require an API key', async () => {
 
 test('tables endpoints create unique tokenized tables and return an SVG', async () => {
   const number = 100000 + randomBytes(2).readUInt16BE()
+  const admin = await db.staffUser.create({ data: {
+    restaurantId: 'default', username: randomUUID(), role: 'ADMIN', passwordHash: 'test',
+  } })
+  const headers = { ...kitchenHeaders, 'x-staff-id': admin.id, 'x-staff-version': '0' }
   let createdId: string | undefined
   try {
     expect((await app.inject('/tables')).statusCode).toBe(401)
-    const created = await app.inject({ method: 'POST', url: '/tables', headers: kitchenHeaders, payload: { number } })
+    const created = await app.inject({ method: 'POST', url: '/tables', headers, payload: { number } })
     expect(created.statusCode).toBe(201)
     const { id, qrToken } = created.json()
     createdId = id
     expect(Buffer.from(qrToken, 'base64url').length).toBeGreaterThanOrEqual(16)
-    const list = await app.inject({ url: '/tables', headers: kitchenHeaders })
+    const list = await app.inject({ url: '/tables', headers })
     expect(list.json()).toContainEqual(created.json())
-    const qr = await app.inject({ url: `/tables/${id}/qr`, headers: kitchenHeaders })
+    const qr = await app.inject({ url: `/tables/${id}/qr`, headers })
     expect(qr.statusCode).toBe(200)
     expect(qr.headers['content-type']).toContain('image/svg+xml')
     expect(qr.body).toContain('<svg')
   } finally {
     if (createdId) await db.diningTable.delete({ where: { id: createdId } })
+    await db.staffUser.delete({ where: { id: admin.id } })
   }
 })
 

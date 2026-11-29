@@ -28,7 +28,7 @@ test('availability summary distinguishes closed, elapsed, and genuinely full slo
     clock.mockReturnValue(closing - 1)
     expect((await summary(currentDay)).json()).toMatchObject({ state: 'NO_REMAINING_SLOTS' })
     clock.mockReturnValue(Date.parse(last.startsAt) - config.env.BOOKING_MIN_LEAD_MINUTES * minute)
-    const candidates = await db.diningTable.findMany({ where: { active: true, capacity: { gte: 10 } } })
+    const candidates = await db.diningTable.findMany({ where: { restaurantId: 'default', active: true, capacity: { gte: 10 } } })
     await db.reservation.createMany({
       data: candidates.map(table => record(table.id, Date.parse(last.startsAt), Date.parse(last.endsAt))),
     })
@@ -41,7 +41,7 @@ test('availability summary distinguishes closed, elapsed, and genuinely full slo
 
 beforeEach(async () => {
   const table = await db.diningTable.create({ data: {
-    restaurantId: 'default', number: randomInt(1_000_000_000, 2_000_000_000), qrToken: randomBytes(24).toString('base64url'), capacity: 10,
+    restaurantId: 'default', number: String(randomInt(1_000_000_000, 2_000_000_000)), qrToken: randomBytes(24).toString('base64url'), capacity: 10,
   } })
   tableId = table.id
 })
@@ -60,7 +60,7 @@ function create(startsAt = start, partySize = 10, key = randomUUID(), slug?: str
 }
 
 test('exactly one of 20 concurrent requests can book the last table', async () => {
-  const otherTables = await db.diningTable.findMany({ where: { active: true, capacity: { gte: 10 }, id: { not: tableId } } })
+  const otherTables = await db.diningTable.findMany({ where: { restaurantId: 'default', active: true, capacity: { gte: 10 }, id: { not: tableId } } })
   await db.reservation.createMany({ data: otherTables.map(table => record(table.id, start, end)) })
   const responses = await Promise.all(Array.from({ length: 20 }, () => create()))
   expect(responses.filter(response => response.statusCode === 201)).toHaveLength(1)
@@ -97,7 +97,7 @@ test('rejects past, off-grid, closed, distant, and oversized bookings', async ()
 })
 
 test('cancelling releases the slot and respects the cutoff', async () => {
-  const otherTables = await db.diningTable.findMany({ where: { active: true, capacity: { gte: 10 }, id: { not: tableId } } })
+  const otherTables = await db.diningTable.findMany({ where: { restaurantId: 'default', active: true, capacity: { gte: 10 }, id: { not: tableId } } })
   await db.reservation.createMany({ data: otherTables.map(table => record(table.id, start, end)) })
   const result = await create()
   expect(result.statusCode).toBe(201)
@@ -209,7 +209,7 @@ test('rescheduling changes date and time once and releases the old slot', async 
 
 test('a full target leaves the original intact and the 30-minute cutoff is strict', async () => {
   const booking = await db.reservation.create({ data: { ...record(tableId, start, end), partySize: 10 } })
-  const tables = await db.diningTable.findMany({ where: { active: true, capacity: { gte: 10 } } })
+  const tables = await db.diningTable.findMany({ where: { restaurantId: 'default', active: true, capacity: { gte: 10 } } })
   await db.reservation.createMany({ data: tables.map(table => record(table.id, target, target + end - start)) })
   expect((await move(booking)).json().code).toBe('SLOT_UNAVAILABLE')
   expect(await db.reservation.findUniqueOrThrow({ where: { id: booking.id } }))
@@ -228,7 +228,7 @@ test('a full target leaves the original intact and the 30-minute cutoff is stric
 })
 
 test('concurrent moves for the last fitting table keep the losing reservation in place', async () => {
-  const others = await db.diningTable.findMany({ where: { active: true, capacity: { gte: 10 }, id: { not: tableId } } })
+  const others = await db.diningTable.findMany({ where: { restaurantId: 'default', active: true, capacity: { gte: 10 }, id: { not: tableId } } })
   await db.reservation.createMany({ data: others.map(table => record(table.id, target, target + end - start)) })
   const first = await db.reservation.create({ data: { ...record(tableId, start, end), partySize: 10 } })
   const second = await db.reservation.create({ data: { ...record(tableId, end, end + minute), partySize: 10 } })
@@ -242,7 +242,7 @@ test('concurrent moves for the last fitting table keep the losing reservation in
 test('22:00 Bangkok is stored as 15:00 UTC when the restaurant closes later', async () => {
   const restaurant = await db.restaurant.create({ data: { slug: 'late-' + randomUUID().slice(0, 12), name: 'Late', closeTime: '23:59' } })
   try {
-    await db.diningTable.create({ data: { restaurantId: restaurant.id, number: 1, qrToken: randomUUID(), capacity: 10 } })
+    await db.diningTable.create({ data: { restaurantId: restaurant.id, number: '1', qrToken: randomUUID(), capacity: 10 } })
     const start = Date.parse(date + 'T22:00:00+07:00')
     const response = await create(start, 10, randomUUID(), restaurant.slug)
     expect(response.statusCode).toBe(201)
@@ -269,7 +269,7 @@ test('staff listing is protected and stale or illegal transitions return 409', a
   expect((await app.inject({ method: 'PATCH', url, payload: { status: 'SEATED' } })).statusCode).toBe(401)
   const response = await app.inject({ url: list, headers })
   expect(response.statusCode).toBe(200)
-  expect(response.json()).toContainEqual(expect.objectContaining({ id: booking.id, table: { number: expect.any(Number) } }))
+  expect(response.json()).toContainEqual(expect.objectContaining({ id: booking.id, table: { number: expect.any(String) } }))
   expect((await setStatus('COMPLETED')).statusCode).toBe(409)
   const results = await Promise.all([setStatus('SEATED'), setStatus('SEATED')])
   expect(results.map(result => result.statusCode).sort()).toEqual([200, 409])
@@ -292,9 +292,9 @@ async function availability(size: number, day = date) {
 }
 
 test('availability accounts for overlapping bookings and party size', async () => {
-  const tables = await db.diningTable.findMany({ where: { active: true, capacity: { gte: 6 } } })
+  const tables = await db.diningTable.findMany({ where: { restaurantId: 'default', active: true, capacity: { gte: 6 } } })
   const small = await db.diningTable.create({ data: {
-    restaurantId: 'default', number: randomInt(1_000_000_000, 2_000_000_000), qrToken: randomBytes(24).toString('base64url'), capacity: 2,
+    restaurantId: 'default', number: String(randomInt(1_000_000_000, 2_000_000_000)), qrToken: randomBytes(24).toString('base64url'), capacity: 2,
   } })
   try {
     await db.reservation.createMany({ data: tables.map(table => record(table.id, start, end)) })

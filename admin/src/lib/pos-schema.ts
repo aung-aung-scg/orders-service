@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { numberingSystem } from "../i18n/locales";
 
 export const tableStatus = z.enum(["OPEN", "SUBMITTED", "PREPARING", "READY", "SERVED", "CANCELLED"]);
 export const tableLine = z.object({
@@ -20,7 +21,7 @@ export const orderLabels: Record<SubmittedOrder["status"], string> = {
 };
 export const customerTable = z.object({
   sessionId: z.uuid().nullable(),
-  tableNumber: z.number().int(),
+  tableNumber: z.string().trim().min(1).max(50),
   restaurantName: z.string(),
   restaurantTimezone: z.string().default("Asia/Bangkok"),
   menu: z.array(z.object({ id: z.string(), name: z.string(), priceMinor: z.number().int(), imageKey: z.string().nullish() })),
@@ -35,7 +36,7 @@ export const tickets = z.array(z.object({
   status: z.enum(["SUBMITTED", "PREPARING", "READY"]),
   submittedAt: z.iso.datetime(),
   previousSeating: z.boolean(),
-  table: z.object({ number: z.number().int() }),
+  table: z.object({ number: z.string() }),
   items: z.array(tableLine),
 }));
 export type Ticket = z.infer<typeof tickets>[number];
@@ -44,5 +45,5 @@ export type CustomerTable = z.infer<typeof customerTable>;
 
 
 export function baht(satang: number, locale = "en-TH") {
-  return new Intl.NumberFormat(locale, { style: "currency", currency: "THB" }).format(satang / 100);
+  return new Intl.NumberFormat(locale, { style: "currency", currency: "THB", numberingSystem: numberingSystem(locale) }).format(satang / 100);
 }

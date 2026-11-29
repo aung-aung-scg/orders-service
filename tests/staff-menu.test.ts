@@ -14,7 +14,7 @@ afterAll(async () => {
 
 test('staff can create, edit and hide a menu item without altering order snapshots', async () => {
   const table = await db.diningTable.create({ data: {
-    restaurantId: 'default', number: randomInt(1_000_000_000, 2_000_000_000), qrToken: randomBytes(24).toString('base64url'),
+    restaurantId: 'default', number: String(randomInt(1_000_000_000, 2_000_000_000)), qrToken: randomBytes(24).toString('base64url'),
   } })
   const name = 'Menu test ' + randomUUID()
   const guest = '/t/' + table.qrToken

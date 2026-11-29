@@ -115,9 +115,10 @@ model DiningTable {
   capacity Int @default(4)
   reservations Reservation[]
   id      String       @id @default(uuid())
-  number  Int
+  number  String
   qrToken String       @unique
   active  Boolean      @default(true)
+  archivedAt DateTime?
   orders  TableOrder[]
 }
 

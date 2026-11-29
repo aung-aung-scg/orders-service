@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
+import { quantityFormats } from "@/i18n/locales";
 import "@fontsource/noto-sans-thai/thai-400.css";
 import "@fontsource/noto-sans-jp/400.css";
 import "@fontsource/noto-sans-myanmar/myanmar-400.css";
@@ -24,7 +25,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang={locale} className={geist.variable} suppressHydrationWarning>
       <body>
-        <NextIntlClientProvider><main>{children}</main></NextIntlClientProvider>
+        <NextIntlClientProvider locale={locale} formats={quantityFormats(locale)}>
+          <main>{children}</main>
+        </NextIntlClientProvider>
       </body>
     </html>
   );

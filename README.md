@@ -29,7 +29,7 @@ cp .env.example .env            # set DATABASE_URL to match local Postgres, plus
 docker compose up -d
 npm ci
 npx prisma migrate deploy
-npm run db:seed && npm run db:seed:staff
+npm run db:seed && npm run db:seed:staff && npm run db:seed:super
 npm run dev                     # API on :3000
 ```
 
@@ -62,8 +62,3 @@ To try the stock and idempotency demo, set `STOCK_DEMO_ENABLED=true` in both env
 - Set a distinct `PLATFORM_API_KEY` in backend `.env` and admin `.env.local`. Set `SUPER_ADMIN_PASSWORD` on the backend and run `npm run db:seed:super`, then sign in as `superadmin` at `/platform/login`.
 - Copy new or reset staff credentials from the one-time panel and share them securely. Staff must choose a new password on first sign-in. Suspending a restaurant blocks booking and staff access until reactivated.
 - Set `PUBLIC_BASE_URL` to the public HTTPS origin in admin `.env.local` before building for correct metadata, sitemap, and robots URLs.
-
-## More
-
-- [Full reference: endpoints, env vars, reconciliation rules](docs/reference.md)
-- [Staging runbook](docs/staging.md)

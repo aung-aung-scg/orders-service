@@ -11,6 +11,10 @@ export function isLocale(value: unknown): value is Locale {
   return typeof value === "string" && locales.some(locale => locale === value);
 }
 
+export function numberingSystem(locale: string) {
+  return locale === "my" ? "mymr" : "latn";
+}
+
 export function quantityFormats(locale: string) {
-  return { number: { quantity: locale === "my" ? { numberingSystem: "mymr" } : {} } };
+  return { number: { quantity: { numberingSystem: numberingSystem(locale) } } };
 }

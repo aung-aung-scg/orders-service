@@ -35,7 +35,7 @@ export async function verifyGuestBooking(slug: string, code: string, _state: Boo
 }
 
 export type BookingLookupState = BookingState & { bookings?: {
-  code: string; date: string; time: string; guests: number; table: number;
+  code: string; date: string; time: string; guests: number; table: string;
 }[] };
 
 export async function lookupGuestBookings(slug: string, _state: BookingLookupState, form: FormData): Promise<BookingLookupState> {

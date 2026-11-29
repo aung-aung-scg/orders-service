@@ -1,4 +1,5 @@
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getFormatter, getLocale, getTranslations } from "next-intl/server";
+import { numberingSystem } from "@/i18n/locales";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { adminRoles, requireRole } from "@/lib/auth";
@@ -6,7 +7,7 @@ import { getProducts, stockDemoEnabled } from "@/lib/api";
 import { ProductForm } from "../forms";
 
 export default async function ProductsPage() {
-  const [t, format] = await Promise.all([getTranslations(), getFormatter()]);
+  const [t, format, locale] = await Promise.all([getTranslations(), getFormatter(), getLocale()]);
   await requireRole(adminRoles, { next: "/products" });
   if (!stockDemoEnabled()) notFound();
   await connection();
@@ -27,9 +28,9 @@ export default async function ProductsPage() {
               {products.map(product => (
                 <tr key={product.id}>
                   <td>{product.name}</td>
-                  <td>{format.number(product.stock)}</td>
-                  <td>{format.number(product.version)}</td>
-                  <td><time dateTime={product.createdAt}>{format.dateTime(new Date(product.createdAt), { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })}</time></td>
+                  <td>{format.number(product.stock, "quantity")}</td>
+                  <td>{format.number(product.version, "quantity")}</td>
+                  <td><time dateTime={product.createdAt}>{format.dateTime(new Date(product.createdAt), { dateStyle: "medium", timeStyle: "short", timeZone: "UTC", numberingSystem: numberingSystem(locale) })}</time></td>
                 </tr>
               ))}
             </tbody>
